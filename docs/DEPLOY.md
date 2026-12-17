@@ -33,6 +33,7 @@
 | `scripts/deploy_tiles.sh` | Выкладка тайлов на прод и откат |
 | `docker-compose.yml` | Локально: сборка тайлов + API на :8012 + UI на :8013 |
 | `docker-compose.prod.yml` | Прод: только API по готовым тайлам, порт на 127.0.0.1 |
+| `deploy/nginx/valhalla.conf` | nginx на сервере: доступ по `X-Api-Key`, лимит запросов, лог по клиентам |
 | `.env` (из `.env.example`) | `PROD_HOST`, `PROD_DIR`, `PROD_KEEP` |
 
 ---
@@ -58,16 +59,56 @@ apt-get install -y git rsync curl
 git clone https://github.com/xsoftkz/valhalla-demo.git /opt/valhalla
 chown -R deploy:deploy /opt/valhalla
 
-# файрвол: SSH + HTTPS (если API отдаётся через nginx)
-ufw allow OpenSSH && ufw allow 443/tcp && ufw --force enable
+# файрвол: SSH + HTTP
+ufw allow OpenSSH && ufw allow 80/tcp && ufw --force enable
+
+# nginx: внешний доступ с API-ключом
+apt-get install -y nginx
+KEY=$(openssl rand -hex 24)
+printf 'map $http_x_api_key $valhalla_client {\n    default "";\n    "%s" "backend-1";\n}\n' "$KEY" > /etc/nginx/valhalla-keys.conf
+chmod 640 /etc/nginx/valhalla-keys.conf && chown root:www-data /etc/nginx/valhalla-keys.conf
+rm -f /etc/nginx/sites-enabled/default
+ln -s /opt/valhalla/deploy/nginx/valhalla.conf /etc/nginx/sites-enabled/valhalla.conf
+nginx -t && systemctl reload nginx
+echo "API-ключ: $KEY"
 ```
 
 > Docker публикует порты в обход ufw. Поэтому в `docker-compose.prod.yml` порт привязан к
 > `127.0.0.1:8012` — снаружи Valhalla напрямую не видна. Не меняйте это на `8012:8002`.
 
-**Доступ из других серверов.** У Valhalla нет авторизации, поэтому наружу её отдаёт nginx
-с HTTPS и API-ключом (поддомен, например `route.example.com`, указывает на сервер).
-Конфиг nginx и сертификат настраиваются при первом развёртывании.
+### Внешний доступ
+
+У Valhalla нет авторизации, поэтому снаружи запросы принимает nginx
+(`deploy/nginx/valhalla.conf`) и пропускает только с заголовком `X-Api-Key`:
+
+```bash
+curl http://<IP>/route -H "X-Api-Key: <ключ>" -H "Content-Type: application/json" \
+  -d '{"locations":[{"lat":55.75,"lon":37.62},{"lat":55.77,"lon":37.65}],"costing":"auto"}'
+```
+
+| Запрос | Ответ |
+|---|---|
+| без ключа / неверный ключ | `401 {"error":"invalid or missing X-Api-Key"}` |
+| больше 50 запросов/с на ключ (+ всплеск 100) | `429` |
+| `GET /health` (без ключа) | статус Valhalla — для мониторинга |
+
+Ключи лежат **только на сервере** в `/etc/nginx/valhalla-keys.conf`, по одному на клиента —
+так видно в логе (`/var/log/nginx/valhalla.access.log`), кто делает запросы, и ключ можно отозвать отдельно:
+
+```nginx
+map $http_x_api_key $valhalla_client {
+    default "";
+    "a1b2..." "backend-1";     # формат: "<ключ>" "<имя клиента>";
+}
+```
+
+- Добавить клиента: `openssl rand -hex 24`, дописать строку, `nginx -t && systemctl reload nginx`.
+- Отозвать: удалить строку и перезагрузить nginx.
+
+Сейчас доступ идёт по HTTP — ключ и данные передаются открыто. Когда появится домен:
+A-запись `route.<домен>` → IP сервера, затем `apt install certbot python3-certbot-nginx`,
+`certbot --nginx -d route.<домен>`, `ufw allow 443/tcp`. Дополнительно можно ограничить доступ
+IP-адресами своих серверов (`allow <IP>; deny all;` в `location /`).
 
 ## 2. Подготовка локальной машины (один раз)
 
