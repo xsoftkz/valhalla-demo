@@ -62,7 +62,7 @@
 </div>
 
 <script>
-const API = '/api';
+const API = 'api';  // относительный путь: локально /api, на проде /ui/api
 const state = { mode: 'route', costing: 'auto', points: [] };
 const map = L.map('map').setView([55.75, 37.62], 11);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {

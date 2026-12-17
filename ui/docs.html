@@ -52,24 +52,26 @@
   </nav>
   <main>
     <h1>Valhalla API — практическая документация</h1>
-    <p>Локальный сервер маршрутизации по городам из базы logist (окрестности 108 городов РФ, см. maps/cities.json). Все примеры ниже — на точках в Москве и проверены на этом сервере, их можно копировать как есть.</p>
+    <p>Сервер маршрутизации по городам из базы logist (окрестности 108 городов РФ, см. maps/cities.json). Все примеры ниже — на точках в Москве и проверены на этом сервере, их можно копировать как есть.</p>
 
     <div class="intro" id="start">
       <h3 style="margin-top:0">Как вызывать</h3>
       <table>
         <tr><th>Откуда</th><th>Базовый URL</th></tr>
-        <tr><td>Postman, curl, ваш backend</td><td><code>http://localhost:8012</code></td></tr>
-        <tr><td>Браузер (через прокси этой страницы)</td><td><code>http://localhost:8013/api</code></td></tr>
-        <tr><td>Другой контейнер в этом docker-compose</td><td><code>http://valhalla:8002</code></td></tr>
+        <tr><td>Postman, curl, ваш backend</td><td><code class="pub-base"></code></td></tr>
+        <tr><td>Браузер (через прокси этой страницы)</td><td><code class="proxy-base"></code></td></tr>
+        <tr class="local-only"><td>Другой контейнер в этом docker-compose</td><td><code>http://valhalla:8002</code></td></tr>
       </table>
+      <p class="key-only"><b>Авторизация:</b> каждый запрос — с заголовком <code>X-Api-Key: &lt;ключ&gt;</code>, без него ответ 401.
+        Ключ выдаёт администратор сервера. В примерах cURL и коллекции Postman вместо него стоит заглушка <code>&lt;ваш ключ&gt;</code> / переменная <code>apiKey</code>.</p>
       <p><b>В Postman:</b></p>
       <ol>
-        <li>Метод <b>POST</b>, URL — например <code>http://localhost:8012/route</code>.</li>
+        <li>Метод <b>POST</b>, URL — например <code><span class="pub-base"></span>/route</code><span class="key-only">, заголовок <code>X-Api-Key</code></span>.</li>
         <li>Вкладка <b>Body → raw → JSON</b>, вставить JSON из примера («Копировать JSON»).</li>
         <li>Либо: <b>Import → Raw text</b> и вставить cURL из примера («Копировать cURL»).</li>
-        <li>Либо сразу всё: <button class="primary" id="dlPostman">Скачать коллекцию Postman</button> → в Postman <b>Import</b> → выбрать файл. Базовый URL лежит в переменной коллекции <code>baseUrl</code>.</li>
+        <li>Либо сразу всё: <button class="primary" id="dlPostman">Скачать коллекцию Postman</button> → в Postman <b>Import</b> → выбрать файл. Базовый URL лежит в переменной коллекции <code>baseUrl</code><span class="key-only">, ключ — в <code>apiKey</code></span>.</li>
       </ol>
-      <p style="margin-bottom:0">Также поддерживается GET: <code>http://localhost:8012/route?json={...}</code> (JSON в URL-кодировке).</p>
+      <p style="margin-bottom:0">Также поддерживается GET: <code><span class="pub-base"></span>/route?json={...}</code> (JSON в URL-кодировке).</p>
     </div>
 
     <h2 class="group" id="common">Общие параметры</h2>
@@ -95,8 +97,15 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const PUBLIC_BASE = 'http://localhost:8012';
-const PROXY_BASE = '/api';
+// Локально (docker-compose.yml, порт 8013) API открыт на :8012 без ключа.
+// На проде страница отдаётся nginx-ом под /ui/, API — на том же хосте с X-Api-Key.
+const LOCAL = location.port === '8013';
+const PUBLIC_BASE = LOCAL ? `${location.protocol}//${location.hostname}:8012` : location.origin;
+const NEED_KEY = !LOCAL;
+const PROXY_BASE = 'api';
+document.querySelectorAll('.pub-base').forEach(el => el.textContent = PUBLIC_BASE);
+document.querySelectorAll('.proxy-base').forEach(el => el.textContent = new URL(PROXY_BASE, location.href).href.replace(/\/$/, ''));
+document.querySelectorAll(LOCAL ? '.key-only' : '.local-only').forEach(el => el.style.display = 'none');
 let EXAMPLES = [];
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -118,7 +127,8 @@ async function copy(text) {
 }
 
 function curlFor(e) {
-  return `curl -X POST '${PUBLIC_BASE}/${e.endpoint}' \\\n  -H 'Content-Type: application/json' \\\n  -d '${JSON.stringify(e.body, null, 2).replace(/'/g, "'\\''")}'`;
+  const key = NEED_KEY ? `  -H 'X-Api-Key: <ваш ключ>' \\\n` : '';
+  return `curl -X POST '${PUBLIC_BASE}/${e.endpoint}' \\\n  -H 'Content-Type: application/json' \\\n${key}  -d '${JSON.stringify(e.body, null, 2).replace(/'/g, "'\\''")}'`;
 }
 
 function render() {
@@ -183,7 +193,8 @@ function postmanCollection() {
       name: e.title,
       request: {
         method: 'POST',
-        header: [{ key: 'Content-Type', value: 'application/json' }],
+        header: [{ key: 'Content-Type', value: 'application/json' },
+                 ...(NEED_KEY ? [{ key: 'X-Api-Key', value: '{{apiKey}}' }] : [])],
         body: { mode: 'raw', raw: pretty(e.body), options: { raw: { language: 'json' } } },
         url: { raw: `{{baseUrl}}/${e.endpoint}`, host: ['{{baseUrl}}'], path: [e.endpoint] },
         description: [e.description, ...(e.notes || [])].join('\n\n')
@@ -193,10 +204,11 @@ function postmanCollection() {
   return {
     info: {
       name: 'Valhalla · города logist',
-      description: 'Локальный Valhalla routing API. Карта: окрестности городов из базы logist.',
+      description: 'Valhalla routing API. Карта: окрестности городов из базы logist.',
       schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'
     },
-    variable: [{ key: 'baseUrl', value: PUBLIC_BASE }],
+    variable: [{ key: 'baseUrl', value: PUBLIC_BASE },
+               ...(NEED_KEY ? [{ key: 'apiKey', value: '<ваш ключ>' }] : [])],
     item: groups
   };
 }
