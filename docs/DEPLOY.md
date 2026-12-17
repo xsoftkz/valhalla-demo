@@ -33,7 +33,7 @@
 | `scripts/deploy_tiles.sh` | Выкладка тайлов на прод и откат |
 | `docker-compose.yml` | Локально: сборка тайлов + API на :8012 + UI на :8013 |
 | `docker-compose.prod.yml` | Прод: только API по готовым тайлам, порт на 127.0.0.1 |
-| `deploy/nginx/valhalla.conf` | nginx на сервере: доступ по `X-Api-Key`, лимит запросов, лог по клиентам |
+| `deploy/nginx/valhalla.conf` | nginx на сервере: API по `X-Api-Key`, UI на `/ui/` по паролю, лимиты, лог по клиентам |
 | `.env` (из `.env.example`) | `PROD_HOST`, `PROD_DIR`, `PROD_KEEP` |
 
 ---
@@ -104,6 +104,22 @@ map $http_x_api_key $valhalla_client {
 
 - Добавить клиента: `openssl rand -hex 24`, дописать строку, `nginx -t && systemctl reload nginx`.
 - Отозвать: удалить строку и перезагрузить nginx.
+
+### UI на проде
+
+Карта и документация API — `http://<IP>/ui/` (`docs.html` — документация), по логину и паролю
+(basic auth, файл `/etc/nginx/valhalla-ui.htpasswd`). Браузер ходит в API через `/ui/api/` под тем же
+паролем — API-ключ в браузер не попадает. Документация на проде сама подставляет адрес сервера
+и заголовок `X-Api-Key` в примеры cURL и коллекцию Postman.
+
+```bash
+# создать / сменить пароль (пользователь admin)
+printf "admin:$(openssl passwd -apr1 '<пароль>')\n" > /etc/nginx/valhalla-ui.htpasswd
+chown root:www-data /etc/nginx/valhalla-ui.htpasswd && chmod 640 /etc/nginx/valhalla-ui.htpasswd
+systemctl reload nginx
+```
+
+UI обновляется вместе с кодом: `git pull` на сервере, перезагружать ничего не нужно.
 
 Сейчас доступ идёт по HTTP — ключ и данные передаются открыто. Когда появится домен:
 A-запись `route.<домен>` → IP сервера, затем `apt install certbot python3-certbot-nginx`,

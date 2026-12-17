@@ -69,5 +69,5 @@ docker logs -f valhalla   # сборка тайлов по cities-*.osm.pbf, ~3 
 
 ## Прод
 
-Код — в GitHub, тайлы собираются локально и выкладываются по SSH (`./scripts/deploy_tiles.sh`, откат — `rollback`).
+UI на проде — `http://<IP>/ui/` (по паролю). Код — в GitHub, тайлы собираются локально и выкладываются по SSH (`./scripts/deploy_tiles.sh`, откат — `rollback`).
 Полная инструкция: настройка сервера, обновление карты, выкладка, откат, проблемы — **[docs/DEPLOY.md](docs/DEPLOY.md)**.
