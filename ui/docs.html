@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valhalla API · документация</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; font: 14px/1.5 system-ui, -apple-system, sans-serif; color: #1d1d1f; background: #f6f7f9; }
+  a { color: #2563eb; }
+  #layout { display: flex; min-height: 100vh; }
+  nav { width: 270px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 16px; background: #fff; border-right: 1px solid #e3e5e8; }
+  nav h2 { font-size: 15px; margin: 0 0 4px; }
+  nav .g { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #888; margin: 14px 0 4px; }
+  nav a { display: block; padding: 3px 6px; border-radius: 4px; text-decoration: none; color: #333; font-size: 13px; }
+  nav a:hover { background: #eef2ff; }
+  main { flex: 1; max-width: 980px; padding: 24px 32px 80px; }
+  h1 { margin: 0 0 6px; font-size: 24px; }
+  h2.group { margin: 36px 0 12px; font-size: 18px; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
+  .card { background: #fff; border: 1px solid #e3e5e8; border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .ep { font-family: ui-monospace, Menlo, monospace; font-size: 13px; display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+  .method { background: #16a34a; color: #fff; padding: 1px 7px; border-radius: 4px; font-weight: 600; font-size: 12px; }
+  .url { background: #f3f4f6; padding: 2px 8px; border-radius: 4px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow: auto; font-size: 12.5px; line-height: 1.45; margin: 8px 0; max-height: 420px; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  button { padding: 5px 10px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; }
+  button:hover { background: #f3f4f6; }
+  button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+  button.primary:hover { background: #1d4ed8; }
+  .notes { margin: 8px 0 0; padding-left: 18px; color: #444; font-size: 13px; }
+  .resp-meta { font-size: 12px; color: #666; margin-top: 8px; }
+  .intro { background: #fff; border: 1px solid #e3e5e8; border-radius: 10px; padding: 16px 18px; }
+  .intro ol, .intro ul { margin: 6px 0; padding-left: 20px; }
+  code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 8px 0; }
+  td, th { border: 1px solid #e3e5e8; padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #f9fafb; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: #111; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: .9; }
+</style>
+</head>
+<body>
+<div id="layout">
+  <nav>
+    <h2>Valhalla API</h2>
+    <a href="/">← Карта</a>
+    <div class="g">Начало</div>
+    <a href="#start">Как вызывать / Postman</a>
+    <a href="#common">Общие параметры</a>
+    <div id="toc"></div>
+  </nav>
+  <main>
+    <h1>Valhalla API — практическая документация</h1>
+    <p>Локальный сервер маршрутизации по городам из базы logist (окрестности 108 городов РФ, см. maps/cities.json). Примеры ниже составлены для Алматы (Казахстан сейчас отключён) — для проверки подставьте координаты одного из городов.</p>
+
+    <div class="intro" id="start">
+      <h3 style="margin-top:0">Как вызывать</h3>
+      <table>
+        <tr><th>Откуда</th><th>Базовый URL</th></tr>
+        <tr><td>Postman, curl, ваш backend</td><td><code>http://localhost:8012</code></td></tr>
+        <tr><td>Браузер (через прокси этой страницы)</td><td><code>http://localhost:8013/api</code></td></tr>
+        <tr><td>Другой контейнер в этом docker-compose</td><td><code>http://valhalla:8002</code></td></tr>
+      </table>
+      <p><b>В Postman:</b></p>
+      <ol>
+        <li>Метод <b>POST</b>, URL — например <code>http://localhost:8012/route</code>.</li>
+        <li>Вкладка <b>Body → raw → JSON</b>, вставить JSON из примера («Копировать JSON»).</li>
+        <li>Либо: <b>Import → Raw text</b> и вставить cURL из примера («Копировать cURL»).</li>
+        <li>Либо сразу всё: <button class="primary" id="dlPostman">Скачать коллекцию Postman</button> → в Postman <b>Import</b> → выбрать файл. Базовый URL лежит в переменной коллекции <code>baseUrl</code>.</li>
+      </ol>
+      <p style="margin-bottom:0">Также поддерживается GET: <code>http://localhost:8012/route?json={...}</code> (JSON в URL-кодировке).</p>
+    </div>
+
+    <h2 class="group" id="common">Общие параметры</h2>
+    <div class="card">
+      <table>
+        <tr><th>Параметр</th><th>Описание</th></tr>
+        <tr><td><code>locations</code></td><td>Массив точек <code>{"lat": .., "lon": ..}</code>. Доп. поля: <code>type</code> (break / through / via / break_through), <code>heading</code> (направление движения, 0–360°), <code>radius</code> (м), <code>name</code>.</td></tr>
+        <tr><td><code>costing</code></td><td>Профиль: <code>auto</code>, <code>truck</code>, <code>bus</code>, <code>taxi</code>, <code>motorcycle</code>, <code>motor_scooter</code>, <code>bicycle</code>, <code>pedestrian</code>.</td></tr>
+        <tr><td><code>costing_options</code></td><td>Настройки профиля: <code>{"auto": {"use_tolls": 0, "use_highways": 0.5, "top_speed": 110}}</code>. Значения <code>use_*</code>: 0 — избегать, 1 — предпочитать.</td></tr>
+        <tr><td><code>units</code></td><td><code>kilometers</code> (по умолчанию) или <code>miles</code>.</td></tr>
+        <tr><td><code>language</code></td><td>Язык инструкций: <code>ru-RU</code>, <code>en-US</code> и др.</td></tr>
+        <tr><td><code>date_time</code></td><td><code>{"type": 0|1|2, "value": "YYYY-MM-DDTHH:MM"}</code>: 0 — сейчас, 1 — выезд в, 2 — прибытие к.</td></tr>
+        <tr><td><code>id</code></td><td>Любая строка, вернётся в ответе — удобно для сопоставления запросов.</td></tr>
+        <tr><td><code>directions_type</code></td><td><code>maneuvers</code> (по умолчанию), <code>instructions</code>, <code>none</code> — без инструкций (быстрее).</td></tr>
+      </table>
+      <p><b>Геометрия</b> (<code>shape</code>) в ответах — encoded polyline с точностью <b>6</b> знаков. В JS: <code>polyline.decode(shape, 6)</code> (пакет <code>@mapbox/polyline</code>), в Python: <code>polyline.decode(shape, 6)</code>.</p>
+      <p style="margin-bottom:0"><b>Ошибки</b> приходят с HTTP 4xx и телом <code>{"error_code": 171, "error": "No suitable edges near location", ...}</code>. Частые: 171 — рядом с точкой нет дорог для профиля, 442 — маршрут не найден, 154 — превышен лимит расстояния.</p>
+    </div>
+
+    <div id="content">Загрузка примеров…</div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const PUBLIC_BASE = 'http://localhost:8012';
+const PROXY_BASE = '/api';
+let EXAMPLES = [];
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pretty = o => JSON.stringify(o, null, 2);
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1400);
+}
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  toast('Скопировано');
+}
+
+function curlFor(e) {
+  return `curl -X POST '${PUBLIC_BASE}/${e.endpoint}' \\\n  -H 'Content-Type: application/json' \\\n  -d '${JSON.stringify(e.body, null, 2).replace(/'/g, "'\\''")}'`;
+}
+
+function render() {
+  const content = document.getElementById('content');
+  const toc = document.getElementById('toc');
+  let html = '', tocHtml = '', group = null;
+  EXAMPLES.forEach(e => {
+    if (e.group !== group) {
+      group = e.group;
+      html += `<h2 class="group">${esc(group)}</h2>`;
+      tocHtml += `<div class="g">${esc(group)}</div>`;
+    }
+    tocHtml += `<a href="#${e.id}">${esc(e.title)}</a>`;
+    html += `<div class="card" id="${e.id}">
+      <h3>${esc(e.title)}</h3>
+      <div>${esc(e.description)}</div>
+      <div class="ep"><span class="method">POST</span><span class="url">${PUBLIC_BASE}/${e.endpoint}</span></div>
+      <pre>${esc(pretty(e.body))}</pre>
+      ${e.notes ? `<ul class="notes">${e.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+      <div class="btns">
+        <button data-act="json" data-id="${e.id}">Копировать JSON</button>
+        <button data-act="curl" data-id="${e.id}">Копировать cURL</button>
+        <button data-act="url" data-id="${e.id}">Копировать URL</button>
+        <button class="primary" data-act="run" data-id="${e.id}">▶ Выполнить</button>
+      </div>
+      <div class="resp" id="resp-${e.id}"></div>
+    </div>`;
+  });
+  content.innerHTML = html;
+  toc.innerHTML = tocHtml;
+}
+
+async function runExample(e) {
+  const box = document.getElementById('resp-' + e.id);
+  box.innerHTML = '<div class="resp-meta">Выполняется…</div>';
+  const t0 = performance.now();
+  try {
+    const r = await fetch(`${PROXY_BASE}/${e.endpoint}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e.body)
+    });
+    const text = await r.text();
+    const ms = Math.round(performance.now() - t0);
+    let shown = text;
+    try { shown = pretty(JSON.parse(text)); } catch {}
+    const full = shown;
+    const LIMIT = 6000;
+    if (shown.length > LIMIT) shown = shown.slice(0, LIMIT) + `\n… (обрезано, всего ${full.length} символов)`;
+    box.innerHTML = `<div class="resp-meta">HTTP ${r.status} · ${ms} мс · ${(text.length / 1024).toFixed(1)} КБ
+      <button data-act="copyresp" style="margin-left:8px">Копировать ответ</button></div><pre>${esc(shown)}</pre>`;
+    box.querySelector('[data-act=copyresp]').onclick = () => copy(full);
+  } catch (err) {
+    box.innerHTML = `<div class="resp-meta" style="color:#b91c1c">Ошибка: ${esc(err.message)}</div>`;
+  }
+}
+
+function postmanCollection() {
+  const groups = [];
+  EXAMPLES.forEach(e => {
+    let g = groups.find(x => x.name === e.group);
+    if (!g) { g = { name: e.group, item: [] }; groups.push(g); }
+    g.item.push({
+      name: e.title,
+      request: {
+        method: 'POST',
+        header: [{ key: 'Content-Type', value: 'application/json' }],
+        body: { mode: 'raw', raw: pretty(e.body), options: { raw: { language: 'json' } } },
+        url: { raw: `{{baseUrl}}/${e.endpoint}`, host: ['{{baseUrl}}'], path: [e.endpoint] },
+        description: [e.description, ...(e.notes || [])].join('\n\n')
+      }
+    });
+  });
+  return {
+    info: {
+      name: 'Valhalla · города logist',
+      description: 'Локальный Valhalla routing API. Карта: окрестности городов из базы logist.',
+      schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'
+    },
+    variable: [{ key: 'baseUrl', value: PUBLIC_BASE }],
+    item: groups
+  };
+}
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-id]');
+  if (!b) return;
+  const e = EXAMPLES.find(x => x.id === b.dataset.id);
+  if (b.dataset.act === 'json') copy(pretty(e.body));
+  if (b.dataset.act === 'curl') copy(curlFor(e));
+  if (b.dataset.act === 'url') copy(`${PUBLIC_BASE}/${e.endpoint}`);
+  if (b.dataset.act === 'run') runExample(e);
+});
+
+document.getElementById('dlPostman').onclick = () => {
+  const blob = new Blob([JSON.stringify(postmanCollection(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'valhalla.postman_collection.json';
+  a.click(); URL.revokeObjectURL(a.href);
+};
+
+fetch('examples.json').then(r => r.json()).then(d => {
+  EXAMPLES = d; render();
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+}).catch(err => { document.getElementById('content').textContent = 'Не удалось загрузить examples.json: ' + err.message; });
+</script>
+</body>
+</html>

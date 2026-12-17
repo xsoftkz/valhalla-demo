@@ -1,0 +1,344 @@
+[
+  {
+    "group": "Служебное",
+    "id": "status",
+    "title": "Статус сервера",
+    "endpoint": "status",
+    "description": "Проверка, что сервер жив: версия, дата построения тайлов и список доступных действий. Подходит для health-check.",
+    "body": {"verbose": false},
+    "notes": ["\"verbose\": true добавит сведения о тайлах (bbox, наличие admin/timezone/elevation)."]
+  },
+  {
+    "group": "Маршруты",
+    "id": "route-auto",
+    "title": "Маршрут на авто (Алматы → Астана)",
+    "endpoint": "route",
+    "description": "Маршрут между двумя и более точками с пошаговыми инструкциями на русском.",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 51.1694, "lon": 71.4491}
+      ],
+      "costing": "auto",
+      "units": "kilometers",
+      "language": "ru-RU"
+    },
+    "notes": [
+      "Ответ: trip.summary.length (км), trip.summary.time (сек), trip.legs[].maneuvers[] — инструкции.",
+      "trip.legs[].shape — геометрия в формате encoded polyline с точностью 6 знаков (не 5, как у Google).",
+      "costing: auto, truck, bus, taxi, motorcycle, motor_scooter, bicycle, pedestrian."
+    ]
+  },
+  {
+    "group": "Маршруты",
+    "id": "route-waypoints",
+    "title": "Маршрут через промежуточные точки",
+    "endpoint": "route",
+    "description": "Несколько точек: break — остановка (новый leg), through — проезд через точку без остановки.",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897, "type": "break"},
+        {"lat": 43.2220, "lon": 76.8512, "type": "through"},
+        {"lat": 43.2567, "lon": 76.9286, "type": "break"}
+      ],
+      "costing": "auto",
+      "units": "kilometers",
+      "language": "ru-RU"
+    }
+  },
+  {
+    "group": "Маршруты",
+    "id": "route-options",
+    "title": "Авто: избегать платных дорог, время выезда",
+    "endpoint": "route",
+    "description": "Опции профиля (costing_options) и время выезда. date_time.type: 0 — сейчас, 1 — выезд в value, 2 — прибытие к value.",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.2567, "lon": 76.9286}
+      ],
+      "costing": "auto",
+      "costing_options": {
+        "auto": {
+          "use_tolls": 0,
+          "use_highways": 0.5,
+          "top_speed": 110
+        }
+      },
+      "date_time": {"type": 1, "value": "2026-12-15T08:30"},
+      "units": "kilometers",
+      "language": "ru-RU"
+    },
+    "notes": ["use_* — предпочтение от 0 (избегать) до 1 (предпочитать)."]
+  },
+  {
+    "group": "Маршруты",
+    "id": "route-avoid",
+    "title": "Объезд точки / зоны",
+    "endpoint": "route",
+    "description": "exclude_locations — не проезжать через ближайшие к точкам дороги; exclude_polygons — не заезжать в полигон ([lon, lat]).",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.2567, "lon": 76.9286}
+      ],
+      "costing": "auto",
+      "exclude_polygons": [
+        [[76.900, 43.248], [76.912, 43.248], [76.912, 43.256], [76.900, 43.256], [76.900, 43.248]]
+      ],
+      "units": "kilometers",
+      "language": "ru-RU"
+    }
+  },
+  {
+    "group": "Маршруты",
+    "id": "route-truck",
+    "title": "Грузовик с габаритами",
+    "endpoint": "route",
+    "description": "Учитывает ограничения по высоте, весу, длине и т. п. (если они есть в OSM).",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.3200, "lon": 76.9500}
+      ],
+      "costing": "truck",
+      "costing_options": {
+        "truck": {
+          "height": 4.0,
+          "width": 2.55,
+          "length": 16.5,
+          "weight": 30,
+          "axle_load": 9,
+          "hazmat": false
+        }
+      },
+      "units": "kilometers",
+      "language": "ru-RU"
+    },
+    "notes": ["Размеры в метрах, вес в тоннах."]
+  },
+  {
+    "group": "Маршруты",
+    "id": "route-pedestrian",
+    "title": "Пешеходный маршрут",
+    "endpoint": "route",
+    "description": "Пешком, с настройкой скорости ходьбы (км/ч).",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.2567, "lon": 76.9286}
+      ],
+      "costing": "pedestrian",
+      "costing_options": {"pedestrian": {"walking_speed": 4.5}},
+      "units": "kilometers",
+      "language": "ru-RU"
+    }
+  },
+  {
+    "group": "Маршруты",
+    "id": "route-alternates",
+    "title": "Альтернативные маршруты",
+    "endpoint": "route",
+    "description": "До N альтернатив (только для 2 точек). Ответ: trip + массив alternates[].",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.2567, "lon": 76.9286}
+      ],
+      "costing": "auto",
+      "alternates": 2,
+      "units": "kilometers",
+      "language": "ru-RU"
+    }
+  },
+  {
+    "group": "Маршруты",
+    "id": "optimized-route",
+    "title": "Оптимальный порядок объезда (TSP)",
+    "endpoint": "optimized_route",
+    "description": "Переставляет промежуточные точки в оптимальном порядке. Первая и последняя точки фиксированы (сделайте их одинаковыми для кольцевого маршрута).",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.2567, "lon": 76.9286},
+        {"lat": 43.2220, "lon": 76.8512},
+        {"lat": 43.2475, "lon": 76.9150},
+        {"lat": 43.2389, "lon": 76.8897}
+      ],
+      "costing": "auto",
+      "units": "kilometers",
+      "language": "ru-RU"
+    },
+    "notes": ["Порядок объезда: trip.locations[].original_index."]
+  },
+  {
+    "group": "Матрицы и зоны",
+    "id": "matrix",
+    "title": "Матрица расстояний и времени",
+    "endpoint": "sources_to_targets",
+    "description": "Время и расстояние от каждого source до каждого target (1→N, N→1, N→M).",
+    "body": {
+      "sources": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.2220, "lon": 76.8512}
+      ],
+      "targets": [
+        {"lat": 43.2567, "lon": 76.9286},
+        {"lat": 43.2475, "lon": 76.9150},
+        {"lat": 43.2700, "lon": 76.9400}
+      ],
+      "costing": "auto",
+      "units": "kilometers"
+    },
+    "notes": ["Ответ: sources_to_targets[i][j] = {distance (км), time (сек)}."]
+  },
+  {
+    "group": "Матрицы и зоны",
+    "id": "isochrone-time",
+    "title": "Изохрона по времени",
+    "endpoint": "isochrone",
+    "description": "Зоны досягаемости за 10/20/30 минут. Ответ — GeoJSON FeatureCollection.",
+    "body": {
+      "locations": [{"lat": 43.2389, "lon": 76.8897}],
+      "costing": "auto",
+      "contours": [
+        {"time": 10, "color": "16a34a"},
+        {"time": 20, "color": "eab308"},
+        {"time": 30, "color": "dc2626"}
+      ],
+      "polygons": true,
+      "denoise": 0.5,
+      "generalize": 50
+    },
+    "notes": ["polygons: false вернёт линии-контуры вместо полигонов. Максимум 4 контура."]
+  },
+  {
+    "group": "Матрицы и зоны",
+    "id": "isochrone-distance",
+    "title": "Изодистанта (по расстоянию)",
+    "endpoint": "isochrone",
+    "description": "Зона досягаемости пешком в пределах 1 и 2 км по дорогам.",
+    "body": {
+      "locations": [{"lat": 43.2389, "lon": 76.8897}],
+      "costing": "pedestrian",
+      "contours": [{"distance": 1}, {"distance": 2}],
+      "polygons": true
+    }
+  },
+  {
+    "group": "Матрицы и зоны",
+    "id": "centroid",
+    "title": "Точка сбора (centroid)",
+    "endpoint": "centroid",
+    "description": "Находит место, куда всем участникам добираться выгоднее всего, и возвращает маршрут от каждого.",
+    "body": {
+      "locations": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.2567, "lon": 76.9286},
+        {"lat": 43.2220, "lon": 76.8512}
+      ],
+      "costing": "auto",
+      "units": "kilometers",
+      "language": "ru-RU"
+    }
+  },
+  {
+    "group": "GPS-треки",
+    "id": "trace-route",
+    "title": "Привязка GPS-трека к дорогам (map matching)",
+    "endpoint": "trace_route",
+    "description": "Принимает «шумный» GPS-трек и возвращает маршрут по реальным дорогам с инструкциями.",
+    "body": {
+      "shape": [
+        {"lat": 43.238901, "lon": 76.889709},
+        {"lat": 43.247326, "lon": 76.888615},
+        {"lat": 43.251142, "lon": 76.893246},
+        {"lat": 43.251548, "lon": 76.899022},
+        {"lat": 43.251961, "lon": 76.904669},
+        {"lat": 43.25248, "lon": 76.911637},
+        {"lat": 43.252876, "lon": 76.916954},
+        {"lat": 43.253458, "lon": 76.925729}
+      ],
+      "costing": "auto",
+      "shape_match": "map_snap",
+      "units": "kilometers",
+      "language": "ru-RU"
+    },
+    "notes": [
+      "shape_match: map_snap — для шумных треков; edge_walk — если точки уже лежат на дорогах; walk_or_snap — авто.",
+      "Можно передать время точек: \"time\" (unix) в каждой точке shape и \"use_timestamps\": true."
+    ]
+  },
+  {
+    "group": "GPS-треки",
+    "id": "trace-attributes",
+    "title": "Атрибуты дорог по треку",
+    "endpoint": "trace_attributes",
+    "description": "Для каждого участка трека — данные дороги: название, класс, скорость, ограничение скорости, OSM way id и т. д.",
+    "body": {
+      "shape": [
+        {"lat": 43.238901, "lon": 76.889709},
+        {"lat": 43.247326, "lon": 76.888615},
+        {"lat": 43.251142, "lon": 76.893246},
+        {"lat": 43.251548, "lon": 76.899022},
+        {"lat": 43.251961, "lon": 76.904669}
+      ],
+      "costing": "auto",
+      "shape_match": "map_snap",
+      "filters": {
+        "attributes": [
+          "edge.names",
+          "edge.length",
+          "edge.speed",
+          "edge.speed_limit",
+          "edge.road_class",
+          "edge.way_id",
+          "matched.point",
+          "matched.type",
+          "matched.edge_index"
+        ],
+        "action": "include"
+      }
+    }
+  },
+  {
+    "group": "Справочное",
+    "id": "locate",
+    "title": "Ближайшие дороги к точке (locate)",
+    "endpoint": "locate",
+    "description": "К каким рёбрам графа привяжется точка: OSM way id, расстояние до дороги, проходимость для профиля.",
+    "body": {
+      "locations": [{"lat": 43.2389, "lon": 76.8897}],
+      "costing": "auto",
+      "verbose": true
+    }
+  },
+  {
+    "group": "Справочное",
+    "id": "expansion",
+    "title": "Визуализация обхода графа (expansion)",
+    "endpoint": "expansion",
+    "description": "GeoJSON рёбер, которые алгоритм просмотрел при поиске. Полезно для отладки.",
+    "body": {
+      "action": "isochrone",
+      "locations": [{"lat": 43.2389, "lon": 76.8897}],
+      "costing": "auto",
+      "contours": [{"time": 3}],
+      "skip_opposites": true
+    }
+  },
+  {
+    "group": "Справочное",
+    "id": "height",
+    "title": "Высоты (height)",
+    "endpoint": "height",
+    "description": "Высота над уровнем моря для точек. ⚠️ Сейчас вернёт null: данные высот не собраны. Включите build_elevation=True в docker-compose.yml и перезапустите.",
+    "body": {
+      "shape": [
+        {"lat": 43.2389, "lon": 76.8897},
+        {"lat": 43.1500, "lon": 77.0600}
+      ],
+      "range": false
+    }
+  }
+]

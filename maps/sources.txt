@@ -1,0 +1,14 @@
+# Откуда брать данные OSM: по одной ссылке на .osm.pbf в строке.
+# Каждый файл режется по квадратам всех городов из cities.json — лишние регионы
+# не вредят, но удлиняют первую загрузку. Каталоги: https://download.geofabrik.de
+# (страны) и https://download.openstreetmap.fr/extracts/ (отдельные области).
+# Имя файла должно оканчиваться на -latest.osm.pbf.
+
+# РФ целиком, включая Крым
+https://download.geofabrik.de/russia-latest.osm.pbf
+# Луганск и Мелитополь (Geofabrik относит их к Украине)
+https://download.openstreetmap.fr/extracts/europe/ukraine/luhansk_oblast-latest.osm.pbf
+https://download.openstreetmap.fr/extracts/europe/ukraine/zaporizhia_oblast-latest.osm.pbf
+
+# Пример новой страны — раскомментировать:
+# https://download.geofabrik.de/europe/turkey-latest.osm.pbf

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valhalla · города logist</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, -apple-system, sans-serif; color: #1d1d1f; }
+  #app { display: flex; height: 100%; }
+  #panel { width: 340px; padding: 14px; overflow-y: auto; border-right: 1px solid #ddd; background: #fafafa; }
+  #map { flex: 1; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  .row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .seg button { flex: 1; }
+  button { padding: 6px 10px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; font: inherit; }
+  button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
+  label { font-size: 12px; color: #555; display: block; margin-bottom: 4px; }
+  input[type=text] { width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+  .hint { font-size: 12px; color: #666; margin-bottom: 10px; }
+  .summary { font-size: 18px; font-weight: 600; margin: 8px 0; }
+  .err { color: #b91c1c; }
+  ol { padding-left: 20px; margin: 6px 0; }
+  ol li { margin-bottom: 6px; }
+  ol li small { color: #777; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="panel">
+    <h1>Valhalla · города logist</h1>
+    <div class="hint"><a href="docs.html">📘 Документация API и примеры для Postman →</a></div>
+
+    <label>Режим</label>
+    <div class="row seg" id="mode">
+      <button data-v="route" class="on">Маршрут</button>
+      <button data-v="isochrone">Изохрона</button>
+    </div>
+
+    <label>Транспорт</label>
+    <div class="row seg" id="costing">
+      <button data-v="auto" class="on">Авто</button>
+      <button data-v="truck">Грузовик</button>
+      <button data-v="bicycle">Вело</button>
+      <button data-v="pedestrian">Пешком</button>
+    </div>
+
+    <div id="isoOpts" style="display:none">
+      <label>Минуты (через запятую)</label>
+      <div class="row"><input type="text" id="isoTimes" value="10,20,30"></div>
+    </div>
+
+    <div class="hint" id="hint"></div>
+    <div class="row"><button id="clear">Очистить</button></div>
+
+    <div id="out"></div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<script>
+const API = '/api';
+const state = { mode: 'route', costing: 'auto', points: [] };
+const map = L.map('map').setView([55.75, 37.62], 11);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const markers = L.layerGroup().addTo(map);
+const result = L.layerGroup().addTo(map);
+const out = document.getElementById('out');
+const ISO_COLORS = ['#16a34a', '#eab308', '#ea580c', '#dc2626', '#7c3aed'];
+
+function seg(id, key, after) {
+  document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
+    document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b));
+    state[key] = b.dataset.v;
+    after && after();
+    run();
+  });
+}
+seg('mode', 'mode', () => {
+  document.getElementById('isoOpts').style.display = state.mode === 'isochrone' ? '' : 'none';
+  if (state.mode === 'isochrone') state.points = state.points.slice(0, 1);
+  redrawMarkers(); updateHint();
+});
+seg('costing', 'costing');
+document.getElementById('isoTimes').onchange = run;
+document.getElementById('clear').onclick = () => { state.points = []; redrawMarkers(); result.clearLayers(); out.innerHTML = ''; updateHint(); };
+
+function updateHint() {
+  document.getElementById('hint').textContent = state.mode === 'route'
+    ? 'Кликайте по карте, чтобы добавить точки (минимум 2). Точки можно перетаскивать, правый клик удаляет.'
+    : 'Кликните по карте, чтобы выбрать центр изохроны. Точку можно перетаскивать.';
+}
+updateHint();
+
+map.on('click', e => {
+  const p = { lat: e.latlng.lat, lon: e.latlng.lng };
+  if (state.mode === 'isochrone') state.points = [p]; else state.points.push(p);
+  redrawMarkers(); run();
+});
+
+function redrawMarkers() {
+  markers.clearLayers();
+  state.points.forEach((p, i) => {
+    const m = L.marker([p.lat, p.lon], { draggable: true, title: String(i + 1) })
+      .bindTooltip(String.fromCharCode(65 + (i % 26)), { permanent: true, direction: 'top', offset: [-15, -10] });
+    m.on('dragend', ev => { const ll = ev.target.getLatLng(); state.points[i] = { lat: ll.lat, lon: ll.lng }; run(); });
+    m.on('contextmenu', () => { state.points.splice(i, 1); redrawMarkers(); run(); });
+    markers.addLayer(m);
+  });
+}
+
+function decode(str, precision = 6) {
+  let idx = 0, lat = 0, lng = 0, coords = [], f = Math.pow(10, precision);
+  while (idx < str.length) {
+    for (const k of [0, 1]) {
+      let b, shift = 0, res = 0;
+      do { b = str.charCodeAt(idx++) - 63; res |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      const d = (res & 1) ? ~(res >> 1) : (res >> 1);
+      if (k === 0) lat += d; else lng += d;
+    }
+    coords.push([lat / f, lng / f]);
+  }
+  return coords;
+}
+
+async function call(endpoint, body) {
+  const r = await fetch(`${API}/${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+const fmtTime = s => { const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${h} ч ${m} мин` : `${m} мин`; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let seq = 0;
+async function run() {
+  const my = ++seq;
+  result.clearLayers();
+  if (state.mode === 'route' && state.points.length < 2) { out.innerHTML = ''; return; }
+  if (state.mode === 'isochrone' && state.points.length < 1) { out.innerHTML = ''; return; }
+  out.innerHTML = 'Считаю…';
+  try {
+    if (state.mode === 'route') await doRoute(my); else await doIso(my);
+  } catch (e) {
+    if (my === seq) out.innerHTML = `<div class="err">Ошибка: ${esc(e.message)}</div>`;
+  }
+}
+
+async function doRoute(my) {
+  const d = await call('route', {
+    locations: state.points, costing: state.costing, units: 'kilometers', language: 'ru-RU'
+  });
+  if (my !== seq) return;
+  const trip = d.trip, all = [];
+  let html = `<div class="summary">${trip.summary.length.toFixed(1)} км · ${fmtTime(trip.summary.time)}</div><ol>`;
+  trip.legs.forEach(leg => {
+    const c = decode(leg.shape); all.push(...c);
+    leg.maneuvers.forEach(m => {
+      html += `<li>${esc(m.instruction)}${m.length ? ` <small>${m.length.toFixed(1)} км</small>` : ''}</li>`;
+    });
+  });
+  html += '</ol>';
+  const line = L.polyline(all, { color: '#2563eb', weight: 5, opacity: 0.85 }).addTo(result);
+  map.fitBounds(line.getBounds(), { padding: [40, 40] });
+  out.innerHTML = html;
+}
+
+async function doIso(my) {
+  const times = document.getElementById('isoTimes').value.split(',').map(s => parseFloat(s)).filter(x => x > 0).slice(0, 4).sort((a, b) => a - b);
+  if (!times.length) throw new Error('Укажите минуты, например 10,20,30');
+  const d = await call('isochrone', {
+    locations: state.points, costing: state.costing, polygons: true,
+    contours: times.map((t, i) => ({ time: t, color: ISO_COLORS[i].slice(1) }))
+  });
+  if (my !== seq) return;
+  const layer = L.geoJSON(d, {
+    style: f => { const c = '#' + String(f.properties.color).replace(/^#/, ''); return { color: c, fillColor: c, weight: 2, fillOpacity: 0.2 }; }
+  }).addTo(result);
+  map.fitBounds(layer.getBounds(), { padding: [20, 20] });
+  out.innerHTML = '<div class="legend">' + times.map((t, i) =>
+    `<div><span style="background:${ISO_COLORS[i]}"></span>${t} мин</div>`).join('') + '</div>';
+}
+</script>
+</body>
+</html>

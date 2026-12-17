@@ -1,0 +1,27 @@
+# Прод: только сервис маршрутизации по готовым тайлам.
+# Тайлы не собираются на сервере — их привозит scripts/deploy_tiles.sh в data/releases/<версия>,
+# data/current — симлинк на активную версию.
+#
+#   docker compose -f docker-compose.prod.yml up -d
+services:
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    container_name: valhalla
+    # Наружу не открываем: у Valhalla нет авторизации. Backend ходит на 127.0.0.1:8012.
+    ports:
+      - "127.0.0.1:8012:8002"
+    volumes:
+      - ./data/current:/custom_files
+    environment:
+      - use_tiles_ignore_pbf=True
+      - build_admins=False
+      - build_time_zones=False
+      - build_elevation=False
+      - server_threads=${VALHALLA_THREADS:-2}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8002/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s

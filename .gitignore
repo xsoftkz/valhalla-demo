@@ -1,0 +1,15 @@
+# Данные Valhalla: OSM-карта, тайлы, БД — генерируются контейнером при первом запуске (~1 ГБ)
+custom_files/
+gtfs_feeds/
+
+# macOS / редакторы
+.DS_Store
+.idea/
+.vscode/
+
+# локальные переопределения
+.env
+docker-compose.override.yml
+
+# прод: версии тайлов (scripts/deploy_tiles.sh)
+data/
